@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modelos de Propagación · RF Universe</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cyan: #00f5ff;
+    --blue: #0066ff;
+    --purple: #7b2fff;
+    --green: #00ff88;
+    --orange: #ff6b00;
+    --red: #ff003c;
+    --bg: #020810;
+    --panel: rgba(0,20,50,0.7);
+    --border: rgba(0,245,255,0.25);
+    --glow: 0 0 20px rgba(0,245,255,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Exo 2', sans-serif;
+    background: var(--bg);
+    color: #e0f4ff;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* Custom cursor */
+  #cursor {
+    position: fixed;
+    width: 20px; height: 20px;
+    border: 2px solid var(--cyan);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.1s, width 0.2s, height 0.2s, background 0.2s;
+    box-shadow: 0 0 10px var(--cyan), inset 0 0 5px rgba(0,245,255,0.2);
+  }
+  #cursor-dot {
+    position: fixed;
+    width: 4px; height: 4px;
+    background: var(--cyan);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Canvas background */
+  #bg-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+  }
+
+  .content { position: relative; z-index: 1; }
+
+  /* ===== HERO ===== */
+  #hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 4px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    padding: 6px 16px;
+    border-radius: 2px;
+    margin-bottom: 24px;
+    animation: fadeInDown 1s ease forwards;
+    opacity: 0;
+    background: rgba(0,245,255,0.05);
+  }
+
+  .hero-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(2.5rem, 8vw, 7rem);
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -2px;
+    animation: fadeInUp 1s ease 0.3s forwards;
+    opacity: 0;
+  }
+
+  .hero-title .line1 { display: block; color: white; }
+  .hero-title .line2 {
+    display: block;
+    background: linear-gradient(90deg, var(--cyan), var(--blue), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-subtitle {
+    font-size: 1.1rem;
+    font-weight: 300;
+    color: rgba(200,230,255,0.7);
+    margin-top: 20px;
+    max-width: 600px;
+    animation: fadeInUp 1s ease 0.6s forwards;
+    opacity: 0;
+    letter-spacing: 1px;
+  }
+
+  .hero-stats {
+    display: flex;
+    gap: 40px;
+    margin-top: 50px;
+    animation: fadeInUp 1s ease 0.9s forwards;
+    opacity: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .stat-item {
+    text-align: center;
+  }
+  .stat-num {
+    font-family: 'Orbitron', monospace;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--cyan);
+    text-shadow: 0 0 20px var(--cyan);
+  }
+  .stat-label {
+    font-size: 0.65rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: rgba(200,230,255,0.5);
+    margin-top: 4px;
+  }
+
+  .scroll-hint {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    animation: bounce 2s ease infinite;
+    opacity: 0.6;
+  }
+  .scroll-hint span {
+    font-size: 0.6rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+  }
+  .scroll-arrow {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(to bottom, var(--cyan), transparent);
+  }
+
+  /* ===== SECTION HEADERS ===== */
+  .section-header {
+    text-align: center;
+    padding: 80px 20px 40px;
+  }
+
+  .section-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 5px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    opacity: 0.8;
+  }
+
+  .section-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.8rem, 4vw, 3.5rem);
+    font-weight: 700;
+    color: white;
+  }
+
+  .section-title span {
+    background: linear-gradient(90deg, var(--cyan), var(--blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .section-line {
+    width: 80px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    margin: 20px auto;
+  }
+
+  /* ===== CARACTERÍSTICAS ===== */
+  #features {
+    padding: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 24px;
+    padding: 20px 0;
+  }
+
+  .feat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 32px 28px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.4s ease;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+  }
+
+  .feat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    transform: scaleX(0);
+    transition: transform 0.4s ease;
+  }
+
+  .feat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(0,245,255,0.04), transparent);
+    transition: left 0.6s ease;
+  }
+
+  .feat-card:hover::before { transform: scaleX(1); }
+  .feat-card:hover::after { left: 140%; }
+  .feat-card:hover {
+    border-color: rgba(0,245,255,0.5);
+    transform: translateY(-4px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 30px rgba(0,245,255,0.1);
+  }
+
+  .feat-icon {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .feat-number {
+    position: absolute;
+    top: -10px; right: -10px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.6rem;
+    color: var(--cyan);
+    opacity: 0.5;
+  }
+
+  .feat-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: white;
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+  }
+
+  .feat-text {
+    font-size: 0.85rem;
+    line-height: 1.7;
+    color: rgba(200,230,255,0.65);
+  }
+
+  /* ===== MODELOS TABLE ===== */
+  #models-section {
+    padding: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .models-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 20px;
+  }
+
+  .model-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    transition: all 0.4s ease;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    position: relative;
+  }
+
+  .model-card:hover {
+    border-color: var(--accent-color, var(--cyan));
+    transform: scale(1.02);
+    box-shadow: 0 0 40px rgba(0,0,0,0.6), 0 0 20px var(--glow-color, rgba(0,245,255,0.15));
+  }
+
+  .model-header {
+    padding: 24px 24px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  .model-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+
+  .model-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    color: white;
+    line-height: 1.3;
+  }
+
+  .model-body {
+    padding: 20px 24px;
+  }
+
+  .model-def {
+    font-size: 0.85rem;
+    line-height: 1.7;
+    color: rgba(200,230,255,0.7);
+    margin-bottom: 16px;
+  }
+
+  .model-props {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .prop-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 0.8rem;
+  }
+
+  .prop-key {
+    font-family: 'Share Tech Mono', monospace;
+    color: rgba(200,230,255,0.4);
+    min-width: 80px;
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    padding-top: 2px;
+  }
+
+  .prop-val {
+    color: rgba(200,230,255,0.85);
+    line-height: 1.5;
+  }
+
+  .model-use {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 0.78rem;
+    color: rgba(200,230,255,0.5);
+    font-style: italic;
+  }
+
+  .model-use strong {
+    font-style: normal;
+    color: var(--accent-color, var(--cyan));
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* ===== PROPAGATION EFFECTS ===== */
+  #effects-section {
+    padding: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .effects-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  @media (max-width: 900px) {
+    .effects-container { grid-template-columns: 1fr; }
+  }
+
+  .effect-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+  }
+
+  .effect-card:hover {
+    border-color: var(--e-color, var(--cyan));
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+
+  .effect-vis {
+    height: 120px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .effect-info {
+    padding: 20px 24px;
+  }
+
+  .effect-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .effect-def {
+    font-size: 0.82rem;
+    color: rgba(200,230,255,0.65);
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+
+  .effect-ex {
+    font-size: 0.75rem;
+    color: rgba(200,230,255,0.4);
+    font-style: italic;
+    border-left: 2px solid var(--e-color, var(--cyan));
+    padding-left: 10px;
+  }
+
+  /* ===== LINK BUDGET ===== */
+  #linkbudget {
+    padding: 60px 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .budget-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    align-items: center;
+  }
+
+  @media (max-width: 900px) {
+    .budget-container { grid-template-columns: 1fr; }
+  }
+
+  .budget-formula {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 40px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .budget-formula::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle at center, rgba(0,245,255,0.03) 0%, transparent 70%);
+    animation: rotate 20s linear infinite;
+  }
+
+  .formula-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    opacity: 0.7;
+    margin-bottom: 24px;
+  }
+
+  .formula-main {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    font-weight: 700;
+    color: white;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    text-shadow: 0 0 30px rgba(0,245,255,0.3);
+  }
+
+  .formula-main .var {
+    color: var(--cyan);
+    text-shadow: 0 0 20px var(--cyan);
+  }
+
+  .formula-main .op {
+    color: rgba(200,230,255,0.4);
+    margin: 0 6px;
+  }
+
+  .formula-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: rgba(200,230,255,0.35);
+    letter-spacing: 2px;
+    margin-bottom: 30px;
+  }
+
+  .params-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    margin-top: 20px;
+  }
+
+  .params-table tr {
+    border-bottom: 1px solid rgba(0,245,255,0.08);
+  }
+
+  .params-table tr:last-child { border-bottom: none; }
+
+  .params-table td {
+    padding: 10px 8px;
+  }
+
+  .params-table td:first-child {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.85rem;
+    color: var(--cyan);
+    text-shadow: 0 0 10px var(--cyan);
+    font-weight: 700;
+    width: 50px;
+  }
+
+  .params-table td:last-child {
+    color: rgba(200,230,255,0.7);
+  }
+
+  .budget-visual {
+    position: relative;
+  }
+
+  .budget-visual canvas {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: rgba(0,10,30,0.6);
+  }
+
+  /* ===== CLASIFICACION ===== */
+  #clasif {
+    padding: 20px;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .clasif-table {
+    width: 100%;
+    border-collapse: collapse;
+    backdrop-filter: blur(10px);
+  }
+
+  .clasif-table th {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    padding: 16px 20px;
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+    background: rgba(0,245,255,0.05);
+  }
+
+  .clasif-table td {
+    padding: 14px 20px;
+    border-bottom: 1px solid rgba(0,245,255,0.06);
+    font-size: 0.88rem;
+    color: rgba(200,230,255,0.8);
+    transition: all 0.2s;
+  }
+
+  .clasif-table tr:hover td {
+    background: rgba(0,245,255,0.04);
+    color: white;
+  }
+
+  .clasif-table td:first-child {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    color: white;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 2px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    margin: 2px;
+  }
+
+  /* ===== FOOTER ===== */
+  footer {
+    text-align: center;
+    padding: 60px 20px;
+    border-top: 1px solid var(--border);
+    margin-top: 80px;
+  }
+
+  footer p {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 3px;
+    color: rgba(200,230,255,0.25);
+    text-transform: uppercase;
+  }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes fadeInDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(-10px); }
+  }
+
+  @keyframes rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 10px rgba(0,245,255,0.3); }
+    50% { box-shadow: 0 0 30px rgba(0,245,255,0.8), 0 0 60px rgba(0,245,255,0.3); }
+  }
+
+  @keyframes scanline {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(100vh); }
+  }
+
+  .scanline {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,245,255,0.15), transparent);
+    z-index: 2;
+    pointer-events: none;
+    animation: scanline 4s linear infinite;
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Typing effect */
+  .typing-text::after {
+    content: '|';
+    animation: blink 1s step-end infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* noise overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.3;
+  }
+
+  /* Radio wave animation for hero */
+  .wave-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(0,245,255,0.3);
+    animation: wave-expand 3s ease-out infinite;
+  }
+
+  @keyframes wave-expand {
+    0% { transform: scale(0); opacity: 0.8; }
+    100% { transform: scale(3); opacity: 0; }
+  }
+
+  .hero-vis {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin: 30px auto;
+    animation: fadeInUp 1s ease 0.5s forwards;
+    opacity: 0;
+  }
+
+  .hero-vis .center-dot {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 16px; height: 16px;
+    background: var(--cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 20px var(--cyan), 0 0 40px rgba(0,245,255,0.4);
+    animation: pulse-glow 2s ease infinite;
+  }
+
+  /* Interactive hover glow */
+  a { color: var(--cyan); text-decoration: none; }
+
+  /* Glitch effect */
+  .glitch {
+    position: relative;
+  }
+  .glitch::before,
+  .glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  .glitch::before {
+    color: var(--red);
+    clip: rect(0, 900px, 0, 0);
+    animation: glitch-1 2s infinite linear alternate-reverse;
+  }
+  .glitch::after {
+    color: var(--cyan);
+    clip: rect(0, 900px, 0, 0);
+    animation: glitch-2 3s infinite linear alternate-reverse;
+  }
+  @keyframes glitch-1 {
+    0% { clip: rect(50px, 9999px, 30px, 0); transform: skew(0.3deg); }
+    20% { clip: rect(80px, 9999px, 90px, 0); transform: skew(-0.3deg); }
+    40% { clip: rect(20px, 9999px, 10px, 0); transform: skew(0.5deg); }
+    60% { clip: rect(60px, 9999px, 70px, 0); transform: skew(-0.1deg); }
+    80% { clip: rect(10px, 9999px, 20px, 0); transform: skew(0.3deg); }
+    100% { clip: rect(40px, 9999px, 50px, 0); transform: skew(-0.5deg); }
+  }
+  @keyframes glitch-2 {
+    0% { clip: rect(30px, 9999px, 50px, 0); transform: skew(-0.5deg); }
+    25% { clip: rect(70px, 9999px, 80px, 0); transform: skew(0.2deg); }
+    50% { clip: rect(15px, 9999px, 25px, 0); transform: skew(-0.3deg); }
+    75% { clip: rect(45px, 9999px, 55px, 0); transform: skew(0.4deg); }
+    100% { clip: rect(55px, 9999px, 65px, 0); transform: skew(-0.2deg); }
+  }
+
+  /* Progress bar animated */
+  .freq-bar {
+    height: 6px;
+    background: rgba(0,245,255,0.1);
+    border-radius: 3px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+  .freq-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--cyan), var(--blue));
+    width: 0%;
+    transition: width 1.5s ease;
+    box-shadow: 0 0 8px rgba(0,245,255,0.6);
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-dot"></div>
+<div class="scanline"></div>
+<canvas id="bg-canvas"></canvas>
+
+<div class="content">
+
+  <!-- ===== HERO ===== -->
+  <section id="hero">
+    <div class="hero-badge">TELECOMUNICACIONES · REDES INALÁMBRICAS</div>
+
+    <div class="hero-vis">
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:100%;">
+        <div class="wave-ring" style="width:80px;height:80px;top:50%;left:50%;margin:-40px 0 0 -40px;animation-delay:0s;"></div>
+        <div class="wave-ring" style="width:80px;height:80px;top:50%;left:50%;margin:-40px 0 0 -40px;animation-delay:1s;"></div>
+        <div class="wave-ring" style="width:80px;height:80px;top:50%;left:50%;margin:-40px 0 0 -40px;animation-delay:2s;"></div>
+      </div>
+      <div class="center-dot"></div>
+    </div>
+
+    <h1 class="hero-title">
+      <span class="line1">MODELOS DE</span>
+      <span class="line2 glitch" data-text="PROPAGACIÓN">PROPAGACIÓN</span>
+    </h1>
+    <p class="hero-subtitle">
+      Fundamentos de propagación de señales inalámbricas · Diseño de enlace · Pérdida de trayecto
+    </p>
+
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-num" data-target="6">0</div>
+        <div class="stat-label">Modelos</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" data-target="4">0</div>
+        <div class="stat-label">Clasificaciones</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" data-target="6">0</div>
+        <div class="stat-label">Efectos RF</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" data-target="1">0</div>
+        <div class="stat-label">Link Budget</div>
+      </div>
+    </div>
+
+    <div class="scroll-hint">
+      <span>Explorar</span>
+      <div class="scroll-arrow"></div>
+    </div>
+  </section>
+
+  <!-- ===== CARACTERÍSTICAS ===== -->
+  <section>
+    <div class="section-header reveal">
+      <div class="section-tag">// FUNDAMENTOS</div>
+      <h2 class="section-title">Características <span>Clave</span></h2>
+      <div class="section-line"></div>
+    </div>
+    <div id="features">
+      <div class="features-grid">
+        <!-- Feature 1 -->
+        <div class="feat-card reveal" style="transition-delay:0.1s">
+          <div class="feat-icon">
+            <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+              <circle cx="28" cy="28" r="27" stroke="#00f5ff" stroke-width="1" stroke-dasharray="4 4" opacity="0.3"/>
+              <circle cx="28" cy="28" r="18" stroke="#00f5ff" stroke-width="1" opacity="0.5"/>
+              <circle cx="28" cy="28" r="8" fill="rgba(0,245,255,0.15)" stroke="#00f5ff" stroke-width="1.5"/>
+              <circle cx="28" cy="28" r="3" fill="#00f5ff"/>
+              <line x1="28" y1="1" x2="28" y2="10" stroke="#00f5ff" stroke-width="1.5"/>
+              <line x1="28" y1="46" x2="28" y2="55" stroke="#00f5ff" stroke-width="1.5"/>
+              <line x1="1" y1="28" x2="10" y2="28" stroke="#00f5ff" stroke-width="1.5"/>
+              <line x1="46" y1="28" x2="55" y2="28" stroke="#00f5ff" stroke-width="1.5"/>
+            </svg>
+            <span class="feat-number">01</span>
+          </div>
+          <div class="feat-title">Basados en Mediciones Reales</div>
+          <div class="feat-text">Los modelos se desarrollan a partir de datos experimentales recopilados en entornos reales. Investigadores miden señales en ciudades y generan fórmulas matemáticas precisas.</div>
+        </div>
+
+        <!-- Feature 2 -->
+        <div class="feat-card reveal" style="transition-delay:0.2s">
+          <div class="feat-icon">
+            <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+              <rect x="4" y="20" width="14" height="32" stroke="#7b2fff" stroke-width="1.5" fill="rgba(123,47,255,0.1)" rx="1"/>
+              <rect x="21" y="12" width="14" height="40" stroke="#7b2fff" stroke-width="1.5" fill="rgba(123,47,255,0.1)" rx="1"/>
+              <rect x="38" y="4" width="14" height="48" stroke="#7b2fff" stroke-width="1.5" fill="rgba(123,47,255,0.1)" rx="1"/>
+              <path d="M4 48 L52 48" stroke="rgba(200,230,255,0.2)" stroke-width="1"/>
+              <circle cx="11" cy="36" r="2" fill="#7b2fff"/>
+              <circle cx="28" cy="28" r="2" fill="#7b2fff"/>
+              <circle cx="45" cy="20" r="2" fill="#7b2fff"/>
+            </svg>
+            <span class="feat-number">02</span>
+          </div>
+          <div class="feat-title">Dependientes del Entorno</div>
+          <div class="feat-text">Un modelo para ciudad no funciona igual en campo abierto. Existen modelos especializados para entornos urbanos, rurales e interiores (indoor) con parámetros únicos.</div>
+        </div>
+
+        <!-- Feature 3 -->
+        <div class="feat-card reveal" style="transition-delay:0.3s">
+          <div class="feat-icon">
+            <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+              <path d="M28 8 L48 44 L8 44 Z" stroke="#00ff88" stroke-width="1.5" fill="rgba(0,255,136,0.08)"/>
+              <path d="M28 18 L40 40 L16 40 Z" stroke="#00ff88" stroke-width="1" fill="rgba(0,255,136,0.12)" opacity="0.7"/>
+              <circle cx="28" cy="32" r="4" fill="rgba(0,255,136,0.2)" stroke="#00ff88" stroke-width="1.5"/>
+              <line x1="28" y1="8" x2="28" y2="28" stroke="#00ff88" stroke-width="1" stroke-dasharray="3 3" opacity="0.5"/>
+            </svg>
+            <span class="feat-number">03</span>
+          </div>
+          <div class="feat-title">Aproximación Estadística</div>
+          <div class="feat-text">Los modelos no dan resultados exactos sino estimaciones probabilísticas. Las variaciones provienen de obstáculos variables, condiciones ambientales e interferencias electromagnéticas.</div>
+        </div>
+
+        <!-- Feature 4 -->
+        <div class="feat-card reveal" style="transition-delay:0.4s">
+          <div class="feat-icon">
+            <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+              <rect x="6" y="6" width="18" height="18" stroke="#ff6b00" stroke-width="1.5" fill="rgba(255,107,0,0.1)" rx="1"/>
+              <rect x="32" y="6" width="18" height="18" stroke="#ff6b00" stroke-width="1.5" fill="rgba(255,107,0,0.1)" rx="1"/>
+              <rect x="6" y="32" width="18" height="18" stroke="#ff6b00" stroke-width="1.5" fill="rgba(255,107,0,0.1)" rx="1"/>
+              <rect x="32" y="32" width="18" height="18" stroke="#ff6b00" stroke-width="1.5" fill="rgba(255,107,0,0.1)" rx="1"/>
+              <line x1="24" y1="15" x2="32" y2="15" stroke="#ff6b00" stroke-width="1.5"/>
+              <line x1="15" y1="24" x2="15" y2="32" stroke="#ff6b00" stroke-width="1.5"/>
+              <line x1="41" y1="24" x2="41" y2="32" stroke="#ff6b00" stroke-width="1.5"/>
+              <line x1="24" y1="41" x2="32" y2="41" stroke="#ff6b00" stroke-width="1.5"/>
+              <circle cx="28" cy="28" r="3" fill="rgba(255,107,0,0.3)" stroke="#ff6b00" stroke-width="1.5"/>
+            </svg>
+            <span class="feat-number">04</span>
+          </div>
+          <div class="feat-title">Uso en Planeación de Redes</div>
+          <div class="feat-text">Son herramientas fundamentales para diseñar redes celulares, implementar infraestructuras WiFi y planificar enlaces inalámbricos punto a punto con cobertura óptima.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== CLASIFICACIÓN ===== -->
+  <section>
+    <div class="section-header reveal">
+      <div class="section-tag">// TAXONOMÍA</div>
+      <h2 class="section-title">Clasificación de <span>Modelos</span></h2>
+      <div class="section-line"></div>
+    </div>
+    <div id="clasif" class="reveal">
+      <table class="clasif-table">
+        <thead>
+          <tr>
+            <th>Tipo de Modelo</th>
+            <th>Modelos Incluidos</th>
+            <th>Frecuencia de Uso</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Teóricos</td>
+            <td>
+              <span class="tag" style="background:rgba(0,245,255,0.12);color:#00f5ff;border:1px solid rgba(0,245,255,0.3)">Espacio Libre</span>
+            </td>
+            <td>
+              <div class="freq-bar"><div class="freq-fill" data-w="60" style="background:linear-gradient(90deg,#00f5ff,#0066ff)"></div></div>
+            </td>
+          </tr>
+          <tr>
+            <td>Empíricos</td>
+            <td>
+              <span class="tag" style="background:rgba(123,47,255,0.12);color:#7b2fff;border:1px solid rgba(123,47,255,0.3)">Okumura</span>
+              <span class="tag" style="background:rgba(123,47,255,0.12);color:#7b2fff;border:1px solid rgba(123,47,255,0.3)">Hata</span>
+              <span class="tag" style="background:rgba(123,47,255,0.12);color:#7b2fff;border:1px solid rgba(123,47,255,0.3)">COST-231</span>
+            </td>
+            <td>
+              <div class="freq-bar"><div class="freq-fill" data-w="90" style="background:linear-gradient(90deg,#7b2fff,#0066ff)"></div></div>
+            </td>
+          </tr>
+          <tr>
+            <td>Estadísticos</td>
+            <td>
+              <span class="tag" style="background:rgba(0,255,136,0.12);color:#00ff88;border:1px solid rgba(0,255,136,0.3)">Log-Distance</span>
+            </td>
+            <td>
+              <div class="freq-bar"><div class="freq-fill" data-w="75" style="background:linear-gradient(90deg,#00ff88,#00f5ff)"></div></div>
+            </td>
+          </tr>
+          <tr>
+            <td>Indoor</td>
+            <td>
+              <span class="tag" style="background:rgba(255,107,0,0.12);color:#ff6b00;border:1px solid rgba(255,107,0,0.3)">Multiwall</span>
+              <span class="tag" style="background:rgba(255,107,0,0.12);color:#ff6b00;border:1px solid rgba(255,107,0,0.3)">ITU Indoor</span>
+            </td>
+            <td>
+              <div class="freq-bar"><div class="freq-fill" data-w="50" style="background:linear-gradient(90deg,#ff6b00,#ff003c)"></div></div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== MODELOS DETALLADOS ===== -->
+  <section>
+    <div class="section-header reveal">
+      <div class="section-tag">// REFERENCIA TÉCNICA</div>
+      <h2 class="section-title">Modelos en <span>Detalle</span></h2>
+      <div class="section-line"></div>
+    </div>
+    <div id="models-section">
+      <div class="models-grid">
+
+        <!-- Espacio Libre -->
+        <div class="model-card reveal" style="--accent-color:#00f5ff;--glow-color:rgba(0,245,255,0.15);transition-delay:0.1s">
+          <div class="model-header">
+            <div>
+              <div class="model-badge" style="background:rgba(0,245,255,0.1);color:#00f5ff;border:1px solid rgba(0,245,255,0.3)">TEÓRICO · LOS</div>
+              <div class="model-name" style="margin-top:10px">Espacio Libre<br><small style="font-size:0.7rem;color:rgba(200,230,255,0.4);font-family:'Share Tech Mono',monospace">Free Space Model</small></div>
+            </div>
+          </div>
+          <div class="model-body">
+            <div class="model-def">Modelo teórico que describe cómo se propaga una señal en el vacío o sin obstáculos entre el transmisor y el receptor.</div>
+            <div class="model-props">
+              <div class="prop-row">
+                <div class="prop-key">CARACT.</div>
+                <div class="prop-val">Solo considera distancia y frecuencia. No incluye interferencias ni obstáculos físicos.</div>
+              </div>
+              <div class="prop-row">
+                <div class="prop-key">ENTORNO</div>
+                <div class="prop-val">Espacio abierto o enlaces con línea de vista directa (LOS).</div>
+              </div>
+            </div>
+            <div class="model-use"><strong>Ejemplo →</strong> Enlaces satelitales o punto a punto entre antenas.</div>
+          </div>
+        </div>
+
+        <!-- Log-Distance -->
+        <div class="model-card reveal" style="--accent-color:#00ff88;--glow-color:rgba(0,255,136,0.15);transition-delay:0.15s">
+          <div class="model-header">
+            <div>
+              <div class="model-badge" style="background:rgba(0,255,136,0.1);color:#00ff88;border:1px solid rgba(0,255,136,0.3)">ESTADÍSTICO · FLEXIBLE</div>
+              <div class="model-name" style="margin-top:10px">Log-Distance<br><small style="font-size:0.7rem;color:rgba(200,230,255,0.4);font-family:'Share Tech Mono',monospace">Path Loss Model</small></div>
+            </div>
+          </div>
+          <div class="model-body">
+            <div class="model-def">Estima la pérdida de señal en función de la distancia y un factor de propagación del entorno (exponente n).</div>
+            <div class="model-props">
+              <div class="prop-row">
+                <div class="prop-key">CARACT.</div>
+                <div class="prop-val">Considera el entorno mediante un exponente de pérdida. Flexible y adaptable a múltiples escenarios.</div>
+              </div>
+              <div class="prop-row">
+                <div class="prop-key">ENTORNO</div>
+                <div class="prop-val">Redes WiFi, interiores y exteriores en general.</div>
+              </div>
+            </div>
+            <div class="model-use"><strong>Ejemplo →</strong> Diseño de cobertura WiFi en edificios corporativos.</div>
+          </div>
+        </div>
+
+        <!-- Okumura -->
+        <div class="model-card reveal" style="--accent-color:#7b2fff;--glow-color:rgba(123,47,255,0.15);transition-delay:0.2s">
+          <div class="model-header">
+            <div>
+              <div class="model-badge" style="background:rgba(123,47,255,0.1);color:#7b2fff;border:1px solid rgba(123,47,255,0.3)">EMPÍRICO · URBANO</div>
+              <div class="model-name" style="margin-top:10px">Modelo Okumura<br><small style="font-size:0.7rem;color:rgba(200,230,255,0.4);font-family:'Share Tech Mono',monospace">Tokyo 1968</small></div>
+            </div>
+          </div>
+          <div class="model-body">
+            <div class="model-def">Modelo empírico basado en mediciones reales de propagación realizadas en ciudades japonesas en la década de los 60.</div>
+            <div class="model-props">
+              <div class="prop-row">
+                <div class="prop-key">CARACT.</div>
+                <div class="prop-val">Muy preciso para grandes áreas urbanas. Considera altura de antenas y tipo de entorno.</div>
+              </div>
+              <div class="prop-row">
+                <div class="prop-key">ENTORNO</div>
+                <div class="prop-val">Redes celulares en áreas urbanas y suburbanas.</div>
+              </div>
+            </div>
+            <div class="model-use"><strong>Ejemplo →</strong> Planeación de redes celulares 2G/3G en ciudades grandes.</div>
+          </div>
+        </div>
+
+        <!-- Hata -->
+        <div class="model-card reveal" style="--accent-color:#0066ff;--glow-color:rgba(0,102,255,0.15);transition-delay:0.25s">
+          <div class="model-header">
+            <div>
+              <div class="model-badge" style="background:rgba(0,102,255,0.1);color:#4d94ff;border:1px solid rgba(0,102,255,0.3)">EMPÍRICO · MATEMÁTICO</div>
+              <div class="model-name" style="margin-top:10px">Modelo Hata<br><small style="font-size:0.7rem;color:rgba(200,230,255,0.4);font-family:'Share Tech Mono',monospace">Okumura-Hata</small></div>
+            </div>
+          </div>
+          <div class="model-body">
+            <div class="model-def">Versión matemática simplificada del modelo Okumura que permite calcular pérdidas mediante ecuaciones analíticas cerradas.</div>
+            <div class="model-props">
+              <div class="prop-row">
+                <div class="prop-key">CARACT.</div>
+                <div class="prop-val">Fácil de implementar computacionalmente. Muy usado en planeación celular automatizada.</div>
+              </div>
+              <div class="prop-row">
+                <div class="prop-key">ENTORNO</div>
+                <div class="prop-val">Urbano, suburbano y rural. Frecuencias 150–1500 MHz.</div>
+              </div>
+            </div>
+            <div class="model-use"><strong>Ejemplo →</strong> Planeación de cobertura en redes móviles 3G.</div>
+          </div>
+        </div>
+
+        <!-- COST-231 -->
+        <div class="model-card reveal" style="--accent-color:#ff6b00;--glow-color:rgba(255,107,0,0.15);transition-delay:0.3s">
+          <div class="model-header">
+            <div>
+              <div class="model-badge" style="background:rgba(255,107,0,0.1);color:#ff6b00;border:1px solid rgba(255,107,0,0.3)">EMPÍRICO · 4G/5G</div>
+              <div class="model-name" style="margin-top:10px">COST-231 Hata<br><small style="font-size:0.7rem;color:rgba(200,230,255,0.4);font-family:'Share Tech Mono',monospace">Extended Hata Model</small></div>
+            </div>
+          </div>
+          <div class="model-body">
+            <div class="model-def">Extensión del modelo Hata adaptada para frecuencias más altas (hasta 2 GHz) y ciudades metropolitanas densas.</div>
+            <div class="model-props">
+              <div class="prop-row">
+                <div class="prop-key">CARACT.</div>
+                <div class="prop-val">Mejora el modelo Hata para redes modernas de alta frecuencia y densidad urbana.</div>
+              </div>
+              <div class="prop-row">
+                <div class="prop-key">ENTORNO</div>
+                <div class="prop-val">Áreas metropolitanas densas. Frecuencias 1500–2000 MHz.</div>
+              </div>
+            </div>
+            <div class="model-use"><strong>Ejemplo →</strong> Planeación de redes 4G LTE y 5G en ciudades.</div>
+          </div>
+        </div>
+
+        <!-- Indoor -->
+        <div class="model-card reveal" style="--accent-color:#ff003c;--glow-color:rgba(255,0,60,0.15);transition-delay:0.35s">
+          <div class="model-header">
+            <div>
+              <div class="model-badge" style="background:rgba(255,0,60,0.1);color:#ff003c;border:1px solid rgba(255,0,60,0.3)">INDOOR · EDIFICIOS</div>
+              <div class="model-name" style="margin-top:10px">Modelo Indoor<br><small style="font-size:0.7rem;color:rgba(200,230,255,0.4);font-family:'Share Tech Mono',monospace">Multiwall / ITU Indoor</small></div>
+            </div>
+          </div>
+          <div class="model-body">
+            <div class="model-def">Modelo utilizado para estimar pérdidas de señal dentro de edificios considerando paredes, materiales y número de pisos.</div>
+            <div class="model-props">
+              <div class="prop-row">
+                <div class="prop-key">CARACT.</div>
+                <div class="prop-val">Considera número de paredes, materiales constructivos y atenuación por pisos.</div>
+              </div>
+              <div class="prop-row">
+                <div class="prop-key">ENTORNO</div>
+                <div class="prop-val">Exclusivamente interior (indoor): oficinas, hospitales, universidades.</div>
+              </div>
+            </div>
+            <div class="model-use"><strong>Ejemplo →</strong> Diseño de redes WiFi empresariales en edificios complejos.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== LINK BUDGET ===== -->
+  <section>
+    <div class="section-header reveal">
+      <div class="section-tag">// CÁLCULO DE ENLACE</div>
+      <h2 class="section-title">Link <span>Budget</span></h2>
+      <div class="section-line"></div>
+    </div>
+    <div id="linkbudget">
+      <div class="budget-container">
+        <div class="budget-formula reveal">
+          <div class="formula-label">// ECUACIÓN FUNDAMENTAL</div>
+          <div class="formula-main">
+            <span class="var">Pr</span>
+            <span class="op">=</span>
+            <span class="var">Pt</span>
+            <span class="op">+</span>
+            <span class="var">Gt</span>
+            <span class="op">+</span>
+            <span class="var">Gr</span>
+            <span class="op">−</span>
+            <span class="var" style="color:#ff6b00;text-shadow:0 0 20px #ff6b00">L</span>
+          </div>
+          <div class="formula-sub">BALANCE DE POTENCIA EN ENLACE INALÁMBRICO · dBm</div>
+          <table class="params-table">
+            <tr>
+              <td>Pr</td>
+              <td>Potencia recibida en el receptor</td>
+            </tr>
+            <tr>
+              <td>Pt</td>
+              <td>Potencia transmitida por la fuente</td>
+            </tr>
+            <tr>
+              <td>Gt</td>
+              <td>Ganancia de la antena transmisora</td>
+            </tr>
+            <tr>
+              <td>Gr</td>
+              <td>Ganancia de la antena receptora</td>
+            </tr>
+            <tr>
+              <td style="color:#ff6b00;text-shadow:0 0 10px #ff6b00">L</td>
+              <td>Pérdidas totales del sistema (dB)</td>
+            </tr>
+          </table>
+        </div>
+        <div class="budget-visual reveal" style="transition-delay:0.2s">
+          <canvas id="link-canvas" width="500" height="300"></canvas>
+          <div style="text-align:center;margin-top:12px;">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:rgba(200,230,255,0.35);letter-spacing:2px">SIMULACIÓN LINK BUDGET INTERACTIVA</span>
+          </div>
+          <!-- Controls -->
+          <div style="margin-top:20px;background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:20px;backdrop-filter:blur(10px)">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+              <div>
+                <label style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:rgba(200,230,255,0.4);letter-spacing:2px;display:block;margin-bottom:6px">Pt (dBm)</label>
+                <input type="range" id="pt-slider" min="10" max="50" value="30" style="width:100%;accent-color:var(--cyan)">
+                <span id="pt-val" style="font-family:'Orbitron',monospace;font-size:0.8rem;color:var(--cyan)">30 dBm</span>
+              </div>
+              <div>
+                <label style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:rgba(200,230,255,0.4);letter-spacing:2px;display:block;margin-bottom:6px">Distancia (km)</label>
+                <input type="range" id="dist-slider" min="1" max="50" value="10" style="width:100%;accent-color:var(--cyan)">
+                <span id="dist-val" style="font-family:'Orbitron',monospace;font-size:0.8rem;color:var(--cyan)">10 km</span>
+              </div>
+            </div>
+            <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+              <span style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:rgba(200,230,255,0.4);letter-spacing:2px">Pr RESULTADO:</span>
+              <span id="pr-result" style="font-family:'Orbitron',monospace;font-size:1.2rem;color:var(--green);text-shadow:0 0 15px var(--green)">--- dBm</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== EFECTOS DE PROPAGACIÓN ===== -->
+  <section>
+    <div class="section-header reveal">
+      <div class="section-tag">// FENÓMENOS FÍSICOS</div>
+      <h2 class="section-title">Efectos de <span>Propagación</span></h2>
+      <div class="section-line"></div>
+    </div>
+    <div id="effects-section">
+      <div class="effects-container">
+
+        <!-- Reflexión -->
+        <div class="effect-card reveal" style="--e-color:#00f5ff">
+          <div class="effect-vis" style="background:linear-gradient(135deg,rgba(0,10,30,0.8),rgba(0,30,60,0.5))">
+            <svg width="260" height="100" viewBox="0 0 260 100">
+              <defs>
+                <marker id="arr1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                  <polygon points="0 0, 8 3, 0 6" fill="#00f5ff"/>
+                </marker>
+              </defs>
+              <rect x="0" y="70" width="260" height="30" fill="rgba(0,245,255,0.08)" stroke="rgba(0,245,255,0.3)" stroke-width="1"/>
+              <line x1="20" y1="10" x2="130" y2="68" stroke="#00f5ff" stroke-width="2" marker-end="url(#arr1)" stroke-dasharray="0">
+                <animate attributeName="stroke-dasharray" values="0,200;200,0" dur="2s" repeatCount="indefinite"/>
+              </line>
+              <line x1="130" y1="68" x2="240" y2="10" stroke="#00f5ff" stroke-width="2" marker-end="url(#arr1)" opacity="0.6">
+                <animate attributeName="opacity" values="0;0.8" dur="2s" repeatCount="indefinite"/>
+              </line>
+              <circle cx="130" cy="68" r="5" fill="rgba(0,245,255,0.3)" stroke="#00f5ff" stroke-width="1.5"/>
+              <text x="20" y="22" fill="rgba(0,245,255,0.6)" font-family="Share Tech Mono" font-size="9">TX</text>
+              <text x="230" y="22" fill="rgba(0,245,255,0.6)" font-family="Share Tech Mono" font-size="9">RX</text>
+            </svg>
+          </div>
+          <div class="effect-info">
+            <div class="effect-name" style="color:#00f5ff">Reflexión</div>
+            <div class="effect-def">Ocurre cuando una onda electromagnética choca con una superficie grande y rebota conservando parte de su energía.</div>
+            <div class="effect-ex">Señal WiFi que rebota en paredes o edificios, creando caminos alternativos de propagación.</div>
+          </div>
+        </div>
+
+        <!-- Refracción -->
+        <div class="effect-card reveal" style="--e-color:#7b2fff;transition-delay:0.1s">
+          <div class="effect-vis" style="background:linear-gradient(135deg,rgba(10,0,30,0.8),rgba(30,0,60,0.5))">
+            <svg width="260" height="100" viewBox="0 0 260 100">
+              <rect x="120" y="0" width="3" height="100" fill="rgba(123,47,255,0.3)"/>
+              <rect x="120" y="0" width="140" height="100" fill="rgba(123,47,255,0.06)"/>
+              <line x1="20" y1="20" x2="121" y2="50" stroke="#7b2fff" stroke-width="2">
+                <animate attributeName="stroke-dasharray" values="0,200;200,0" dur="2s" repeatCount="indefinite"/>
+              </line>
+              <line x1="121" y1="50" x2="240" y2="80" stroke="#7b2fff" stroke-width="2" opacity="0.7">
+                <animate attributeName="opacity" values="0;0.9" dur="2s" repeatCount="indefinite"/>
+              </line>
+              <circle cx="121" cy="50" r="4" fill="#7b2fff" opacity="0.6"/>
+              <text x="30" y="16" fill="rgba(123,47,255,0.8)" font-family="Share Tech Mono" font-size="8">MEDIO 1</text>
+              <text x="135" y="16" fill="rgba(123,47,255,0.8)" font-family="Share Tech Mono" font-size="8">MEDIO 2</text>
+            </svg>
+          </div>
+          <div class="effect-info">
+            <div class="effect-name" style="color:#7b2fff">Refracción</div>
+            <div class="effect-def">Cambio de dirección de la onda al pasar de un medio a otro con diferente densidad electromagnética o índice de refracción.</div>
+            <div class="effect-ex">Señal que atraviesa vidrio o diferentes capas de la atmósfera terrestre cambiando su trayectoria.</div>
+          </div>
+        </div>
+
+        <!-- Difracción -->
+        <div class="effect-card reveal" style="--e-color:#00ff88;transition-delay:0.15s">
+          <div class="effect-vis" style="background:linear-gradient(135deg,rgba(0,20,10,0.8),rgba(0,40,20,0.5))">
+            <svg width="260" height="100" viewBox="0 0 260 100">
+              <rect x="118" y="0" width="24" height="55" fill="rgba(0,255,136,0.15)" stroke="rgba(0,255,136,0.4)" stroke-width="1"/>
+              <line x1="20" y1="50" x2="118" y2="50" stroke="#00ff88" stroke-width="2">
+                <animate attributeName="stroke-dasharray" values="0,200;200,0" dur="1.5s" repeatCount="indefinite"/>
+              </line>
+              <path d="M142 50 Q180 20 220 15" stroke="#00ff88" stroke-width="2" fill="none" opacity="0.8">
+                <animate attributeName="opacity" values="0;0.9" dur="1.5s" repeatCount="indefinite"/>
+              </path>
+              <path d="M142 50 Q180 50 220 50" stroke="#00ff88" stroke-width="1.5" fill="none" opacity="0.5">
+                <animate attributeName="opacity" values="0;0.6" dur="1.5s" repeatCount="indefinite" begin="0.2s"/>
+              </path>
+              <path d="M142 50 Q180 65 220 75" stroke="#00ff88" stroke-width="1" fill="none" opacity="0.3">
+                <animate attributeName="opacity" values="0;0.4" dur="1.5s" repeatCount="indefinite" begin="0.4s"/>
+              </path>
+              <text x="125" y="72" fill="rgba(0,255,136,0.6)" font-family="Share Tech Mono" font-size="7">OBSTÁCULO</text>
+            </svg>
+          </div>
+          <div class="effect-info">
+            <div class="effect-name" style="color:#00ff88">Difracción</div>
+            <div class="effect-def">Capacidad de la onda electromagnética para rodear obstáculos y propagarse en regiones de sombra geométrica.</div>
+            <div class="effect-ex">Señal celular que llega detrás de un edificio o montaña sin línea de vista directa al transmisor.</div>
+          </div>
+        </div>
+
+        <!-- Dispersión -->
+        <div class="effect-card reveal" style="--e-color:#ff6b00;transition-delay:0.2s">
+          <div class="effect-vis" style="background:linear-gradient(135deg,rgba(20,10,0,0.8),rgba(40,20,0,0.5))">
+            <svg width="260" height="100" viewBox="0 0 260 100">
+              <circle cx="130" cy="50" r="12" fill="rgba(255,107,0,0.15)" stroke="rgba(255,107,0,0.5)" stroke-width="1.5"/>
+              <line x1="20" y1="50" x2="118" y2="50" stroke="#ff6b00" stroke-width="2">
+                <animate attributeName="stroke-dasharray" values="0,200;200,0" dur="1.5s" repeatCount="indefinite"/>
+              </line>
+              <line x1="142" y1="50" x2="230" y2="15" stroke="#ff6b00" stroke-width="1.5" opacity="0.7"><animate attributeName="opacity" values="0;0.8" dur="1.5s" repeatCount="indefinite" begin="0.1s"/></line>
+              <line x1="142" y1="50" x2="240" y2="35" stroke="#ff6b00" stroke-width="1.5" opacity="0.6"><animate attributeName="opacity" values="0;0.7" dur="1.5s" repeatCount="indefinite" begin="0.2s"/></line>
+              <line x1="142" y1="50" x2="245" y2="55" stroke="#ff6b00" stroke-width="1.5" opacity="0.5"><animate attributeName="opacity" values="0;0.6" dur="1.5s" repeatCount="indefinite" begin="0.3s"/></line>
+              <line x1="142" y1="50" x2="235" y2="72" stroke="#ff6b00" stroke-width="1.5" opacity="0.4"><animate attributeName="opacity" values="0;0.5" dur="1.5s" repeatCount="indefinite" begin="0.4s"/></line>
+              <line x1="142" y1="50" x2="220" y2="85" stroke="#ff6b00" stroke-width="1" opacity="0.3"><animate attributeName="opacity" values="0;0.4" dur="1.5s" repeatCount="indefinite" begin="0.5s"/></line>
+            </svg>
+          </div>
+          <div class="effect-info">
+            <div class="effect-name" style="color:#ff6b00">Dispersión (Scattering)</div>
+            <div class="effect-def">La señal choca con objetos de tamaño comparable a su longitud de onda y se dispersa en múltiples direcciones aleatorias.</div>
+            <div class="effect-ex">Señal afectada por árboles, lluvia intensa, postes o superficies rugosas que fragmentan el frente de onda.</div>
+          </div>
+        </div>
+
+        <!-- Atenuación -->
+        <div class="effect-card reveal" style="--e-color:#ff003c;transition-delay:0.25s">
+          <div class="effect-vis" style="background:linear-gradient(135deg,rgba(20,0,5,0.8),rgba(40,0,10,0.5))">
+            <svg width="260" height="100" viewBox="0 0 260 100">
+              <defs>
+                <linearGradient id="att-grad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#ff003c" stop-opacity="1"/>
+                  <stop offset="100%" stop-color="#ff003c" stop-opacity="0.1"/>
+                </linearGradient>
+              </defs>
+              <path d="M20 50 Q60 30 100 50 Q140 70 180 50 Q210 35 240 50" stroke="url(#att-grad)" stroke-width="3" fill="none">
+                <animate attributeName="stroke-dasharray" values="0,300;300,0" dur="2s" repeatCount="indefinite"/>
+              </path>
+              <path d="M20 50 Q60 38 100 50 Q140 62 180 50 Q210 40 240 50" stroke="url(#att-grad)" stroke-width="1.5" fill="none" opacity="0.4">
+                <animate attributeName="stroke-dasharray" values="0,300;300,0" dur="2s" repeatCount="indefinite" begin="0.3s"/>
+              </path>
+              <circle cx="20" cy="50" r="8" fill="rgba(255,0,60,0.3)" stroke="#ff003c" stroke-width="1.5"/>
+              <text x="14" y="54" fill="white" font-family="Share Tech Mono" font-size="8">TX</text>
+              <circle cx="240" cy="50" r="4" fill="rgba(255,0,60,0.1)" stroke="rgba(255,0,60,0.4)" stroke-width="1"/>
+              <text x="234" y="54" fill="rgba(255,0,60,0.5)" font-family="Share Tech Mono" font-size="8">RX</text>
+            </svg>
+          </div>
+          <div class="effect-info">
+            <div class="effect-name" style="color:#ff003c">Atenuación</div>
+            <div class="effect-def">Disminución gradual e irrecuperable de la potencia de la señal conforme aumenta la distancia al transmisor.</div>
+            <div class="effect-ex">La señal WiFi se debilita notoriamente cuando el dispositivo se aleja del punto de acceso.</div>
+          </div>
+        </div>
+
+        <!-- Multitrayectoria -->
+        <div class="effect-card reveal" style="--e-color:#0066ff;transition-delay:0.3s">
+          <div class="effect-vis" style="background:linear-gradient(135deg,rgba(0,10,30,0.8),rgba(0,20,60,0.5))">
+            <svg width="260" height="100" viewBox="0 0 260 100">
+              <rect x="90" y="20" width="20" height="50" fill="rgba(0,102,255,0.12)" stroke="rgba(0,102,255,0.3)" stroke-width="1"/>
+              <rect x="155" y="10" width="20" height="60" fill="rgba(0,102,255,0.12)" stroke="rgba(0,102,255,0.3)" stroke-width="1"/>
+              <!-- Direct path -->
+              <line x1="20" y1="50" x2="240" y2="50" stroke="#0066ff" stroke-width="1.5" stroke-dasharray="5,3" opacity="0.3"/>
+              <!-- Reflected paths -->
+              <path d="M20 50 L100 20 L240 50" stroke="#0066ff" stroke-width="1.5" fill="none" opacity="0.7">
+                <animate attributeName="stroke-dasharray" values="0,400;400,0" dur="2.5s" repeatCount="indefinite"/>
+              </path>
+              <path d="M20 50 L165 10 L240 50" stroke="#0066ff" stroke-width="1" fill="none" opacity="0.5">
+                <animate attributeName="stroke-dasharray" values="0,400;400,0" dur="2.5s" repeatCount="indefinite" begin="0.5s"/>
+              </path>
+              <circle cx="20" cy="50" r="5" fill="#0066ff" opacity="0.8"/>
+              <circle cx="240" cy="50" r="5" fill="#0066ff" opacity="0.4"/>
+              <text x="12" y="64" fill="rgba(0,102,255,0.8)" font-family="Share Tech Mono" font-size="7">TX</text>
+              <text x="232" y="64" fill="rgba(0,102,255,0.8)" font-family="Share Tech Mono" font-size="7">RX</text>
+            </svg>
+          </div>
+          <div class="effect-info">
+            <div class="effect-name" style="color:#0066ff">Multitrayectoria (Multipath)</div>
+            <div class="effect-def">La señal llega al receptor simultáneamente por diferentes caminos debido a reflexiones y difracciones múltiples, causando interferencia.</div>
+            <div class="effect-ex">Interferencias y fluctuaciones de señal WiFi dentro de edificios con muchas paredes y obstáculos metálicos.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Telecomunicaciones · Modelos de Propagación RF · Diseño de Enlace Inalámbrico</p>
+    <p style="margin-top:8px;opacity:0.5">Todos los derechos reservados · Material académico</p>
+  </footer>
+
+</div>
+
+<script>
+// ===== CUSTOM CURSOR =====
+const cursor = document.getElementById('cursor');
+const cursorDot = document.getElementById('cursor-dot');
+let mouseX = 0, mouseY = 0;
+let cursorX = 0, cursorY = 0;
+
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX; mouseY = e.clientY;
+  cursorDot.style.left = mouseX + 'px';
+  cursorDot.style.top = mouseY + 'px';
+});
+
+function animateCursor() {
+  cursorX += (mouseX - cursorX) * 0.15;
+  cursorY += (mouseY - cursorY) * 0.15;
+  cursor.style.left = cursorX + 'px';
+  cursor.style.top = cursorY + 'px';
+  requestAnimationFrame(animateCursor);
+}
+animateCursor();
+
+document.querySelectorAll('a, button, input, .feat-card, .model-card, .effect-card').forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    cursor.style.width = '40px';
+    cursor.style.height = '40px';
+    cursor.style.background = 'rgba(0,245,255,0.1)';
+  });
+  el.addEventListener('mouseleave', () => {
+    cursor.style.width = '20px';
+    cursor.style.height = '20px';
+    cursor.style.background = 'transparent';
+  });
+});
+
+// ===== BACKGROUND CANVAS =====
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+
+function resizeBg() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+}
+resizeBg();
+window.addEventListener('resize', resizeBg);
+
+const particles = [];
+for (let i = 0; i < 120; i++) {
+  particles.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    vx: (Math.random() - 0.5) * 0.3,
+    vy: (Math.random() - 0.5) * 0.3,
+    size: Math.random() * 1.5 + 0.3,
+    opacity: Math.random() * 0.4 + 0.1,
+    color: ['#00f5ff', '#0066ff', '#7b2fff', '#00ff88'][Math.floor(Math.random() * 4)]
+  });
+}
+
+const gridLines = [];
+for (let i = 0; i < 8; i++) {
+  gridLines.push({
+    x: (i / 8) * 1920,
+    opacity: 0.03 + Math.random() * 0.04
+  });
+}
+
+function drawBg(t) {
+  bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+  // Gradient bg
+  const grad = bgCtx.createRadialGradient(
+    bgCanvas.width * 0.5, bgCanvas.height * 0.3, 0,
+    bgCanvas.width * 0.5, bgCanvas.height * 0.3, bgCanvas.height
+  );
+  grad.addColorStop(0, 'rgba(0,20,60,0.8)');
+  grad.addColorStop(0.5, 'rgba(0,10,30,0.9)');
+  grad.addColorStop(1, 'rgba(2,8,16,1)');
+  bgCtx.fillStyle = grad;
+  bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+  // Grid
+  bgCtx.strokeStyle = 'rgba(0,245,255,0.04)';
+  bgCtx.lineWidth = 1;
+  const gSize = 80;
+  for (let x = 0; x < bgCanvas.width; x += gSize) {
+    bgCtx.beginPath();
+    bgCtx.moveTo(x, 0);
+    bgCtx.lineTo(x, bgCanvas.height);
+    bgCtx.stroke();
+  }
+  for (let y = 0; y < bgCanvas.height; y += gSize) {
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, y);
+    bgCtx.lineTo(bgCanvas.width, y);
+    bgCtx.stroke();
+  }
+
+  // Particles + connections
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < 0) p.x = bgCanvas.width;
+    if (p.x > bgCanvas.width) p.x = 0;
+    if (p.y < 0) p.y = bgCanvas.height;
+    if (p.y > bgCanvas.height) p.y = 0;
+
+    bgCtx.beginPath();
+    bgCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    bgCtx.fillStyle = p.color;
+    bgCtx.globalAlpha = p.opacity;
+    bgCtx.fill();
+    bgCtx.globalAlpha = 1;
+  });
+
+  // Connections
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < 100) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(particles[i].x, particles[i].y);
+        bgCtx.lineTo(particles[j].x, particles[j].y);
+        bgCtx.strokeStyle = '#00f5ff';
+        bgCtx.globalAlpha = (1 - dist/100) * 0.08;
+        bgCtx.lineWidth = 0.5;
+        bgCtx.stroke();
+        bgCtx.globalAlpha = 1;
+      }
+    }
+  }
+
+  requestAnimationFrame(drawBg);
+}
+drawBg(0);
+
+// ===== COUNTER ANIMATION =====
+function animateCounter(el, target) {
+  let current = 0;
+  const step = target / 40;
+  const timer = setInterval(() => {
+    current += step;
+    if (current >= target) { current = target; clearInterval(timer); }
+    el.textContent = Math.round(current);
+  }, 40);
+}
+
+const statsObserver = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      document.querySelectorAll('.stat-num').forEach(el => {
+        animateCounter(el, parseInt(el.getAttribute('data-target')));
+      });
+      statsObserver.disconnect();
+    }
+  });
+}, { threshold: 0.5 });
+
+const heroSection = document.querySelector('.hero-stats');
+if (heroSection) statsObserver.observe(heroSection);
+
+// ===== SCROLL REVEAL =====
+const revealObserver = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) entry.target.classList.add('visible');
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+// ===== FREQ BARS =====
+const barObserver = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.querySelectorAll('.freq-fill').forEach(bar => {
+        bar.style.width = bar.getAttribute('data-w') + '%';
+      });
+      barObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.3 });
+
+document.querySelectorAll('#clasif').forEach(el => barObserver.observe(el));
+
+// ===== LINK BUDGET CANVAS =====
+const linkCanvas = document.getElementById('link-canvas');
+const lCtx = linkCanvas.getContext('2d');
+const ptSlider = document.getElementById('pt-slider');
+const distSlider = document.getElementById('dist-slider');
+const ptVal = document.getElementById('pt-val');
+const distVal = document.getElementById('dist-val');
+const prResult = document.getElementById('pr-result');
+
+function updateLinkBudget() {
+  const Pt = parseFloat(ptSlider.value);
+  const dist = parseFloat(distSlider.value);
+  const Gt = 6, Gr = 2;
+  const freq = 900e6;
+  const c = 3e8;
+  const lambda = c / freq;
+  const fspl = 20 * Math.log10(dist * 1000) + 20 * Math.log10(freq) - 147.55;
+  const Pr = Pt + Gt + Gr - fspl;
+
+  ptVal.textContent = Pt + ' dBm';
+  distVal.textContent = dist + ' km';
+  prResult.textContent = Pr.toFixed(1) + ' dBm';
+  prResult.style.color = Pr > -100 ? '#00ff88' : Pr > -110 ? '#ff6b00' : '#ff003c';
+  prResult.style.textShadow = `0 0 15px ${Pr > -100 ? '#00ff88' : Pr > -110 ? '#ff6b00' : '#ff003c'}`;
+
+  drawLinkCanvas(Pt, dist, Pr);
+}
+
+function drawLinkCanvas(Pt, dist, Pr) {
+  const W = linkCanvas.width, H = linkCanvas.height;
+  lCtx.clearRect(0, 0, W, H);
+
+  // Background
+  lCtx.fillStyle = 'rgba(0,10,30,0.8)';
+  lCtx.fillRect(0, 0, W, H);
+
+  // Grid
+  lCtx.strokeStyle = 'rgba(0,245,255,0.05)';
+  lCtx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { lCtx.beginPath(); lCtx.moveTo(x,0); lCtx.lineTo(x,H); lCtx.stroke(); }
+  for (let y = 0; y < H; y += 40) { lCtx.beginPath(); lCtx.moveTo(0,y); lCtx.lineTo(W,y); lCtx.stroke(); }
+
+  // Signal strength curve
+  const pts = [];
+  for (let x = 40; x < W - 40; x++) {
+    const d = (x - 40) / (W - 80) * dist;
+    if (d <= 0) continue;
+    const fspl = 20 * Math.log10(d * 1000 + 1) + 20 * Math.log10(900e6) - 147.55;
+    const pr = Pt + 6 + 2 - fspl;
+    const norm = Math.max(0, Math.min(1, (pr + 120) / 100));
+    pts.push({ x, y: H - 20 - norm * (H - 50) });
+  }
+
+  if (pts.length > 1) {
+    // Fill under curve
+    const gradient = lCtx.createLinearGradient(40, 0, W-40, 0);
+    gradient.addColorStop(0, 'rgba(0,255,136,0.15)');
+    gradient.addColorStop(0.5, 'rgba(0,102,255,0.1)');
+    gradient.addColorStop(1, 'rgba(255,0,60,0.1)');
+    lCtx.beginPath();
+    lCtx.moveTo(pts[0].x, H - 20);
+    pts.forEach(p => lCtx.lineTo(p.x, p.y));
+    lCtx.lineTo(pts[pts.length-1].x, H - 20);
+    lCtx.fillStyle = gradient;
+    lCtx.fill();
+
+    // Curve line
+    const lineGrad = lCtx.createLinearGradient(40, 0, W-40, 0);
+    lineGrad.addColorStop(0, '#00ff88');
+    lineGrad.addColorStop(0.5, '#0066ff');
+    lineGrad.addColorStop(1, '#ff003c');
+    lCtx.beginPath();
+    pts.forEach((p, i) => i === 0 ? lCtx.moveTo(p.x, p.y) : lCtx.lineTo(p.x, p.y));
+    lCtx.strokeStyle = lineGrad;
+    lCtx.lineWidth = 2;
+    lCtx.stroke();
+  }
+
+  // Transmitter
+  lCtx.fillStyle = '#00f5ff';
+  lCtx.shadowBlur = 15;
+  lCtx.shadowColor = '#00f5ff';
+  lCtx.beginPath();
+  lCtx.arc(40, H/2, 8, 0, Math.PI * 2);
+  lCtx.fill();
+  lCtx.shadowBlur = 0;
+
+  // Receiver
+  const rxColor = Pr > -100 ? '#00ff88' : Pr > -110 ? '#ff6b00' : '#ff003c';
+  lCtx.fillStyle = rxColor;
+  lCtx.shadowBlur = 15;
+  lCtx.shadowColor = rxColor;
+  lCtx.beginPath();
+  lCtx.arc(W-40, H/2, 8, 0, Math.PI * 2);
+  lCtx.fill();
+  lCtx.shadowBlur = 0;
+
+  // Labels
+  lCtx.fillStyle = 'rgba(200,230,255,0.4)';
+  lCtx.font = '10px Share Tech Mono';
+  lCtx.textAlign = 'center';
+  lCtx.fillText('TX', 40, H - 5);
+  lCtx.fillText('RX', W-40, H - 5);
+  lCtx.fillText(Pt + ' dBm', 40, H/2 - 18);
+  lCtx.fillStyle = rxColor;
+  lCtx.fillText(Pr.toFixed(1) + ' dBm', W-40, H/2 - 18);
+
+  // Distance label
+  lCtx.fillStyle = 'rgba(200,230,255,0.2)';
+  lCtx.fillText('↔ ' + dist + ' km', W/2, H - 5);
+}
+
+ptSlider.addEventListener('input', updateLinkBudget);
+distSlider.addEventListener('input', updateLinkBudget);
+updateLinkBudget();
+
+console.log('%c RF UNIVERSE · MODELOS DE PROPAGACIÓN ', 'background:#00f5ff;color:#020810;font-family:monospace;font-size:14px;font-weight:bold;padding:8px');
+</script>
+</body>
+</html>
